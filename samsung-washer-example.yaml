@@ -1,0 +1,61 @@
+# Samsung Washer Card - cấu hình mẫu
+# Thay "may_giat_samsung" bằng tên thiết bị ESPHome của bạn.
+# Chỉ cần cycle_status và remaining_time (hoặc displayed_time); các entity còn lại tùy chọn.
+
+type: custom:samsung-washer-card
+name: Máy giặt
+area: Phòng giặt                     # để trống = tự lấy từ HA
+
+# --- Entity bắt buộc ---
+cycle_status: sensor.may_giat_samsung_trang_thai_giat
+remaining_time: sensor.may_giat_samsung_thoi_gian_con_lai
+# displayed_time: sensor.may_giat_samsung_thoi_gian_hien_thi   # dạng "0:29"; "3h" = hẹn giờ
+
+# --- Entity tùy chọn ---
+program_indicator: sensor.may_giat_samsung_chuong_trinh
+phase: sensor.may_giat_samsung_giai_doan
+motor_speed: sensor.may_giat_samsung_toc_do_dong_co
+rinse_selection: sensor.may_giat_samsung_so_lan_xa
+spin_selection: sensor.may_giat_samsung_toc_do_vat
+temperature_selection: sensor.may_giat_samsung_nhiet_do
+door_lock_indicator: binary_sensor.may_giat_samsung_khoa_cua
+door_unlock_wait: binary_sensor.may_giat_samsung_dang_cho_mo_khoa
+bubble_soak: binary_sensor.may_giat_samsung_ngam_bong_bong
+easy_iron: binary_sensor.may_giat_samsung_de_ui
+option_selection: sensor.may_giat_samsung_tuy_chon
+uart_link_active: binary_sensor.may_giat_samsung_ket_noi_uart
+panel_on: binary_sensor.may_giat_samsung_bang_dieu_khien_bat
+# child_lock_entity: switch.may_giat_samsung_khoa_tre_em
+
+# --- Giao diện ---
+appearance: dark                     # dark = kính tối | auto = theo theme HA
+language: auto                       # auto | vi | en
+# accent_color: [62, 166, 255]       # màu nhấn (RGB)
+# background_image: /local/community/samsung-washer-card/room.webp
+# drum_image: /local/community/samsung-washer-card/drum.webp
+tilt_effect: true                    # ánh phản chiếu kính nghiêng theo cảm biến điện thoại / chuột
+show_controls: true                  # false = ẩn nút Pause / Stop / Start
+
+# --- Tốc độ động cơ ---
+motor_ratio: 20.5                    # tốc độ động cơ / tốc độ lồng; đặt 1 để hiện rpm động cơ thô
+# motor_max_rpm: 20000
+default_total_minutes: 60            # tổng thời gian dự phòng khi chưa học được chu trình
+
+# --- Đổi nhãn hiển thị (tùy chọn) ---
+# Khóa viết thường, bỏ dấu. Núm xoay tự nhận tên chương trình, không phụ thuộc program_map.
+# program_map:
+#   giat hang ngay: Giặt hàng ngày
+#   do the thao: Đồ thể thao
+# phase_map:
+#   nap nuoc: Đang nạp nước
+# status_map:
+#   dang chay: { label: Đang giặt, kind: running }
+
+# --- Hành động khi bấm (tùy chọn) ---
+# Vùng: card, settings, program, door, child_lock, rinse, spin, temp, pause, stop, start
+# Cử chỉ: tap, hold, double_tap  ->  <vùng>_<cử chỉ>_action (riêng card: tap_action, hold_action...)
+# pause_tap_action:
+#   action: perform-action
+#   perform_action: button.press
+#   target:
+#     entity_id: button.may_giat_samsung_tam_dung
