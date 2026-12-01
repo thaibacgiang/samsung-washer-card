@@ -16,9 +16,9 @@
  * Ảnh nền room.webp và ảnh mâm lồng drum.webp (tùy chọn): card tìm trong cùng thư mục với file JS này. Thiếu ảnh thì card tự vẽ nền bằng CSS và mâm lồng đục lỗ bằng SVG.
  */
 const CARD_VERSION = "1.0.0";
-const AUTHOR = "doanlong1412";
-const GITHUB_URL = "https://github.com/doanlong1412/samsung-washer-card";
-const PAYPAL_URL = "https://www.paypal.com/paypalme/doanlong1412";
+const AUTHOR = "thaibacgiang";
+const GITHUB_URL = "https://github.com/thaibacgiang/samsung-washer-card";
+const PAYPAL_URL = "https://www.paypal.com/paypalme/thaibacgiang";
 const ASSET_DIR = (() => {
   const fallback = "/local/community/samsung-washer-card/";
   try {
