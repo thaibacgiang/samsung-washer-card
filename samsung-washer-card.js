@@ -1,5 +1,5 @@
 /*
- * samsung-washer-card.js  v1.0.0
+ * samsung-washer-card.js  v1.0.0 (bản vá: tự Việt hóa giá trị sensor tiếng Anh)
  * Custom Lovelace card: máy giặt Samsung (ESPHome UART) với màn hình LCD, núm xoay, lồng giặt hoạt hình theo giai đoạn.
  * Chỉ đọc trạng thái, không cần thư viện ngoài (không Lit, không CDN).
  *
@@ -92,6 +92,37 @@ const DEFAULT_STATUS_MAP = {
   standby: { label: "Idle", kind: "idle" },
   error: { label: "Error", kind: "error" },
   fault: { label: "Error", kind: "error" },
+  // Giá trị tiếng Anh thường gặp (Xiaomi/Mijia, Samsung...): có nhãn -> card dịch sang ngôn ngữ đang chọn
+  busy: { label: "Washing", kind: "running" },
+  working: { label: "Washing", kind: "running" },
+  washing: { label: "Washing", kind: "running" },
+  wash: { label: "Washing", kind: "running" },
+  rinsing: { label: "Washing", kind: "running" },
+  rinse: { label: "Washing", kind: "running" },
+  spinning: { label: "Washing", kind: "running" },
+  spin: { label: "Washing", kind: "running" },
+  dehydrating: { label: "Washing", kind: "running" },
+  drying: { label: "Washing", kind: "running" },
+  "in progress": { label: "Washing", kind: "running" },
+  "in operation": { label: "Washing", kind: "running" },
+  operating: { label: "Washing", kind: "running" },
+  hold: { label: "Paused", kind: "paused" },
+  stopped: { label: "Paused", kind: "paused" },
+  finish: { label: "Finished", kind: "finished" },
+  complete: { label: "Finished", kind: "finished" },
+  completed: { label: "Finished", kind: "finished" },
+  ready: { label: "Idle", kind: "idle" },
+  waiting: { label: "Idle", kind: "idle" },
+  delay: { label: "Idle", kind: "idle" },
+  "delay wash": { label: "Idle", kind: "idle" },
+  "not running": { label: "Idle", kind: "idle" },
+  "power off": { label: "Off", kind: "off" },
+  fail: { label: "Error", kind: "error" },
+  failure: { label: "Error", kind: "error" },
+  "not run": { label: "Idle", kind: "idle" },
+  "washing completed": { label: "Finished", kind: "finished" },
+  "wash completed": { label: "Finished", kind: "finished" },
+  weighing: { label: "Washing", kind: "running" },
   // Tiếng Việt (đoán): hiện nguyên văn chữ của sensor, chỉ gán kind
   "dang chay": { kind: "running" },
   "dang giat": { kind: "running" },
@@ -128,6 +159,10 @@ const KIND_STYLE = {
 const ACTIVE_KINDS = new Set(["running", "paused"]);
 const ENDED_KINDS = new Set(["idle", "finished", "error", "off"]);
 
+// Giá trị sensor cửa (binary_sensor on/off hoặc sensor chữ Anh/Việt)
+const DOOR_LOCKED = new Set(["on", "locked", "lock", "true", "1", "da khoa", "khoa"]);
+const DOOR_CLOSED = new Set(["closed", "close", "shut", "da dong", "dong"]);
+const DOOR_OPEN = new Set(["open", "opened", "dang mo", "mo"]);
 const isUnavailable = (st) => !st || st.state === "unavailable" || st.state === "unknown";
 const clamp = (n, lo, hi) => Math.min(hi, Math.max(lo, n));
 
@@ -141,17 +176,20 @@ function foldText(s) {
     .toLowerCase();
 }
 
+/** Như foldText nhưng coi _ và - là khoảng trắng: "In_Progress" -> "in progress". Dùng để tra bảng ánh xạ. */
+const foldKey = (s) => foldText(s).replace(/[_\-]+/g, " ").replace(/\s+/g, " ").trim();
+
 function normalizeMap(map) {
   const out = {};
   if (map && typeof map === "object") {
-    for (const [k, v] of Object.entries(map)) out[foldText(k)] = v;
+    for (const [k, v] of Object.entries(map)) out[foldKey(k)] = v;
   }
   return out;
 }
 
 /** raw state -> { label, kind, icon?, color? }. Giá trị lạ hiện nguyên văn, kind "unknown". */
 function resolveStatus(raw, userMap = {}) {
-  const key = foldText(raw);
+  const key = foldKey(raw);
   const base = DEFAULT_STATUS_MAP[key];
   const custom = userMap[key];
   if (custom === undefined) return { kind: "unknown", label: String(raw), ...base };
@@ -162,6 +200,16 @@ function resolveStatus(raw, userMap = {}) {
 /* ------------------------------ Giai đoạn (sensor giai_doan) ------------------------------ */
 
 const PHASE_ID = {
+  // Tiếng Anh
+  filling: "fill", fill: "fill", "water in": "fill", "water intake": "fill",
+  washing: "wash", wash: "wash", "main wash": "wash", prewash: "wash", "pre wash": "wash",
+  draining: "drain", drain: "drain",
+  rinsing: "rinse", rinse: "rinse",
+  spinning: "spin_final", spin: "spin", "mid spin": "spin",
+  "final spin": "spin_final", dehydrating: "spin_final", dehydration: "spin_final",
+  tumbling: "tumble", tumble: "tumble", "anti crease": "tumble",
+  "unlocking": "unlock", "waiting to unlock": "unlock",
+  // Tiếng Việt
   "nap nuoc": "fill",
   "dang giat": "wash",
   "xa nuoc": "drain",
@@ -171,6 +219,8 @@ const PHASE_ID = {
   "dao cuoi": "tumble",
   "cho mo khoa cua": "unlock",
 };
+// Giai đoạn chưa có id riêng (hiện như "generic") nhưng cần nhãn tiếng Việt
+const PHASE_LABEL_VI = { weighing: "Đang cân tải", "load sensing": "Đang cân tải", detecting: "Đang cân tải", soaking: "Đang ngâm", heating: "Đang gia nhiệt" };
 const PHASE_ICON = {
   fill: "mdi:water-plus-outline",
   wash: "mdi:washing-machine",
@@ -183,12 +233,12 @@ const PHASE_ICON = {
   generic: "mdi:washing-machine",
 };
 // Khi máy không chạy, sensor giai_doan lặp lại trạng thái chu trình: không phải giai đoạn thật
-const PHASE_ECHO = new Set(["khong ro", "tat", "tam dung", "hoan tat"]);
-const isPhaseEcho = (raw) => PHASE_ECHO.has(foldText(raw));
+const PHASE_ECHO = new Set(["khong ro", "tat", "tam dung", "hoan tat", "not run", "washing completed", "wash completed", "idle", "off", "pause", "paused", "finish", "finished", "unknown", "standby", "ready", "none"]);
+const isPhaseEcho = (raw) => PHASE_ECHO.has(foldKey(raw));
 
 /** raw -> { id, label, icon }. Giá trị lạ -> id "generic", nhãn nguyên văn. phase_map đổi nhãn/icon. */
 function resolvePhase(raw, userMap = {}) {
-  const key = foldText(raw);
+  const key = foldKey(raw);
   const id = PHASE_ID[key] ?? "generic";
   const base = { id, label: String(raw), icon: PHASE_ICON[id] };
   const custom = userMap[key];
@@ -217,7 +267,7 @@ function parseDelayHours(raw) {
 const I18N = {
   en: {
     online: "Online", offline: "Offline", updated: "Updated", remaining: "remaining", delay: "delayed start", min: "min",
-    doorLocked: "Door Locked", doorUnlocked: "Door Unlocked", doorWaiting: "Waiting to unlock",
+    doorLocked: "Door Locked", doorUnlocked: "Door Unlocked", doorWaiting: "Waiting to unlock", doorClosed: "Door Closed", doorOpen: "Door Open",
     childLock: "Child Lock", on: "On", off: "Off", soak: "Bubble soak", iron: "Easy iron",
     notFound: "Entity not found", rinseUnit: ["Time", "Times"], rinse: "Rinses left", spin: "Spin speed", temp: "Temperature",
     pause: "Pause", stop: "Stop", start: "Start / Resume", motor: "Motor speed",
@@ -227,7 +277,7 @@ const I18N = {
   },
   vi: {
     online: "Trực tuyến", offline: "Mất kết nối", updated: "Cập nhật", remaining: "còn lại", delay: "hẹn giờ", min: "phút",
-    doorLocked: "Cửa đã khóa", doorUnlocked: "Cửa đã mở khóa", doorWaiting: "Chờ mở khóa",
+    doorLocked: "Cửa đã khóa", doorUnlocked: "Cửa đã mở khóa", doorWaiting: "Chờ mở khóa", doorClosed: "Cửa đã đóng", doorOpen: "Cửa đang mở",
     childLock: "Khóa trẻ em", on: "Bật", off: "Tắt", soak: "Ngâm bong bóng", iron: "Dễ ủi",
     notFound: "Không tìm thấy entity", rinseUnit: ["lần", "lần"], rinse: "Số lần xả còn lại", spin: "Tốc độ vắt", temp: "Nhiệt độ",
     pause: "Tạm dừng", stop: "Dừng", start: "Bắt đầu / Tiếp tục", motor: "Tốc độ động cơ",
@@ -260,7 +310,7 @@ function formatRemaining(min) {
   return { value: String(min), unit: "min" };
 }
 
-const isNoIndicator = (raw) => /^(no indicator|khong co|khong chi bao|khong ro)\b/.test(foldText(raw));
+const isNoIndicator = (raw) => /^(no indicator|none|off|no spin|no heat|khong co|khong chi bao|khong ro)\b/.test(foldKey(raw));
 
 function formatNumeric(raw, render) {
   const s = String(raw ?? "").trim();
@@ -270,13 +320,23 @@ function formatNumeric(raw, render) {
 /** so_lan_xa = số lần xả CÒN LẠI (0–5): "0" là giá trị hợp lệ. */
 const formatRinse = (raw, unit = ["Time", "Times"]) => formatNumeric(raw, (n) => `${n} ${n === 1 ? unit[0] : unit[1]}`);
 /** "0" = không có chỉ báo; "Không vắt" giữ nguyên chữ của sensor. */
-const formatSpin = (raw) => (/^0+$/.test(foldText(raw)) ? NO_VALUE : formatNumeric(raw, (n) => `${n} rpm`));
-/** "0" -> "--"; "Đèn 40 và 60 °C" -> "40/60 °C". */
+const formatSpin = (raw) => {
+  const m = foldText(raw).match(/^(\d+)\s*(?:rpm|r\/min|vong\/phut)?$/);
+  if (m) return Number(m[1]) === 0 ? NO_VALUE : `${Number(m[1])} rpm`;
+  return formatNumeric(raw, (n) => `${n} rpm`);
+};
+const TEMP_WORDS = { cold: "Lạnh", warm: "Ấm", hot: "Nóng" };
+/** "0" -> "--"; "Đèn 40 và 60 °C" -> "40/60 °C"; "40°C" -> "40 °C"; "Cold" -> "Lạnh". */
 function formatTemp(raw) {
   const s = foldText(raw);
   const both = s.match(/^den\s+(\d+)\s+va\s+(\d+)/);
   if (both) return `${both[1]}/${both[2]} °C`;
   if (/^0+$/.test(s)) return NO_VALUE;
+  const deg = s.match(/^(\d+)\s*(?:°|o)?\s*c?$/);
+  if (deg) return `${Number(deg[1])} °C`;
+  if (/^(cold|tap|cold water|water)\b/.test(s)) return TEMP_WORDS.cold;
+  if (/^(warm|lukewarm)\b/.test(s)) return TEMP_WORDS.warm;
+  if (/^hot\b/.test(s)) return TEMP_WORDS.hot;
   return formatNumeric(raw, (n) => `${n} °C`);
 }
 
@@ -488,6 +548,23 @@ const SEG7_SVG = (() => {
 })();
 
 // 14 chương trình trên núm Samsung (đúng thứ tự và góc thực tế của máy). `re` so với tên chương trình đã bỏ dấu.
+// Tên chương trình tiếng Anh -> tiếng Việt (chỉ dùng khi ngôn ngữ card là vi và program_map không có mục tương ứng)
+const PROGRAM_VI = {
+  "quick": "Giặt nhanh", "quick wash": "Giặt nhanh", "quick 15": "Giặt nhanh", "express": "Giặt nhanh", "super quick": "Giặt nhanh", "rapid": "Giặt nhanh",
+  "daily": "Giặt hàng ngày", "daily wash": "Giặt hàng ngày", "standard": "Giặt hàng ngày", "normal": "Giặt hàng ngày", "mixed": "Giặt hàng ngày", "everyday": "Giặt hàng ngày",
+  "sports": "Đồ thể thao", "sportswear": "Đồ thể thao", "sport": "Đồ thể thao",
+  "dark": "Đồ tối màu", "dark wash": "Đồ tối màu", "dark clothes": "Đồ tối màu",
+  "wool": "Giặt len", "woolen": "Giặt len",
+  "baby": "Đồ trẻ em", "baby care": "Đồ trẻ em", "kids": "Đồ trẻ em",
+  "bedding": "Chăn ga", "duvet": "Chăn ga", "blanket": "Chăn ga",
+  "cotton": "Cotton", "cottons": "Cotton",
+  "eco cotton": "Cotton tiết kiệm", "eco": "Cotton tiết kiệm", "ecotton": "Cotton tiết kiệm", "eco 40 60": "Cotton tiết kiệm",
+  "synthetic": "Sợi tổng hợp", "synthetics": "Sợi tổng hợp",
+  "delicate": "Giặt đồ mỏng", "delicates": "Giặt đồ mỏng", "silk": "Giặt đồ mỏng",
+  "rinse spin": "Xả + Vắt", "rinse + spin": "Xả + Vắt",
+  "spin": "Vắt", "spin only": "Vắt",
+  "drum clean": "Vệ sinh lồng giặt", "tub clean": "Vệ sinh lồng giặt", "drum cleaning": "Vệ sinh lồng giặt", "self clean": "Vệ sinh lồng giặt",
+};
 const KNOB_PROGRAMS = [
   { id: "quick", angle: -13, re: /nhanh|quick|\b15\b/ },
   { id: "daily", angle: -36, re: /hang ngay|daily/ },
@@ -1486,9 +1563,19 @@ class SamsungWasherCard extends HTMLElement {
     const cycle = state("cycle_status");
     const cycleOk = !isUnavailable(cycle);
     let status = cycleOk ? resolveStatus(cycle.state, this._statusMap) : { label: NO_VALUE, kind: "unavailable" };
-    const foldedCycle = cycleOk ? foldText(cycle.state) : "";
-    if (cycleOk && lang === "en" && this._statusMap[foldedCycle] === undefined && DEFAULT_STATUS_MAP[foldedCycle]) {
+    const foldedCycle = cycleOk ? foldKey(cycle.state) : "";
+    if (cycleOk && this._statusMap[foldedCycle] === undefined && DEFAULT_STATUS_MAP[foldedCycle] && (lang === "en" || DEFAULT_STATUS_MAP[foldedCycle].label)) {
       status = { ...status, label: t.kinds[status.kind] ?? status.label };
+    }
+    // Sensor giai đoạn (run_status) đáng tin hơn khi sensor chu trình trả giá trị lạ/nghỉ trong lúc máy đang giặt
+    const phS = state("phase");
+    if (!isUnavailable(phS)) {
+      const ps = resolveStatus(phS.state, this._statusMap);
+      const cyc = status.kind;
+      const adopt =
+        (ps.kind === "running" && ["unknown", "unavailable", "idle", "off", "finished"].includes(cyc)) ||
+        (["finished", "idle"].includes(ps.kind) && ["unknown", "unavailable"].includes(cyc));
+      if (adopt) status = { label: t.kinds[ps.kind], kind: ps.kind };
     }
     const panelOff = state("panel_on")?.state === "off";
     if (panelOff && (status.kind === "unknown" || status.kind === "unavailable")) status = { label: t.kinds.off, kind: "off" };
@@ -1502,8 +1589,9 @@ class SamsungWasherCard extends HTMLElement {
       const ph = state("phase");
       if (!isUnavailable(ph) && !isPhaseEcho(ph.state)) {
         phase = resolvePhase(ph.state, this._phaseMap);
-        const f = foldText(ph.state);
-        if (lang === "en" && this._phaseMap[f] === undefined && PHASE_ID[f]) phase.label = t.phases[phase.id];
+        const f = foldKey(ph.state);
+        if (this._phaseMap[f] === undefined && PHASE_ID[f]) phase.label = t.phases[phase.id];
+        else if (lang === "vi" && this._phaseMap[f] === undefined && PHASE_LABEL_VI[f]) phase.label = PHASE_LABEL_VI[f];
       } else {
         phase = { id: "generic", label: status.label, icon: PHASE_ICON.generic };
       }
@@ -1581,9 +1669,11 @@ class SamsungWasherCard extends HTMLElement {
     let program = { show: !!c.program_indicator, label: NO_VALUE, image: "" };
     const prog = state("program_indicator");
     if (program.show && !isUnavailable(prog)) {
-      const entry = this._programMap[foldText(prog.state)];
+      const pkey = foldKey(prog.state);
+      const entry = this._programMap[pkey];
       const o = typeof entry === "string" ? { label: entry } : entry || {};
-      program = { ...program, label: o.label ?? prog.state, image: o.image ?? "" };
+      const viName = lang === "vi" && entry === undefined ? PROGRAM_VI[pkey] : undefined;
+      program = { ...program, label: o.label ?? viName ?? prog.state, image: o.image ?? "" };
     }
 
     const sel = (key, fmt) => {
@@ -1627,7 +1717,7 @@ class SamsungWasherCard extends HTMLElement {
 
     // ---- cửa hé ra khi đã mở khóa sau khi giặt xong ----
     const doorSt = c.door_lock_indicator ? state("door_lock_indicator") : null;
-    const doorAjar = kind === "finished" && !!doorSt && !isUnavailable(doorSt) && doorSt.state === "off";
+    const doorAjar = kind === "finished" && !!doorSt && !isUnavailable(doorSt) && ["off", "open", "opened", "unlocked", "dang mo", "mo", "da mo khoa"].includes(foldKey(doorSt.state));
 
     // ---- 3 bong bóng ----
     const tiles = {
@@ -1643,7 +1733,11 @@ class SamsungWasherCard extends HTMLElement {
       const waiting = isOn("door_unlock_wait") || phase?.id === "unlock";
       if (isUnavailable(s)) door = { text: NO_VALUE, icon: "mdi:lock-outline", s: "off" };
       else if (waiting) door = { text: t.doorWaiting, icon: "mdi:lock-clock", s: "warn" };
-      else if (s.state === "on") door = { text: t.doorLocked, icon: "mdi:lock", s: "ok" };
+      else if (DOOR_LOCKED.has(foldKey(s.state))) door = { text: t.doorLocked, icon: "mdi:lock", s: "ok" };
+      else if (DOOR_CLOSED.has(foldKey(s.state))) {
+        // "closed" = cửa đóng (chưa chắc đã khóa): đang chạy coi như khóa, nghỉ thì chỉ báo đã đóng
+        door = active || running || paused ? { text: t.doorLocked, icon: "mdi:lock", s: "ok" } : { text: t.doorClosed, icon: "mdi:door-closed", s: "off" };
+      } else if (DOOR_OPEN.has(foldKey(s.state))) door = { text: t.doorOpen, icon: "mdi:door-open", s: "off" };
       else door = { text: t.doorUnlocked, icon: "mdi:lock-open-variant", s: "off" };
     }
     let child = null;
